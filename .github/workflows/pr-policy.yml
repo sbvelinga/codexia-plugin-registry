@@ -107,7 +107,7 @@ jobs:
                   await github.rest.issues.createComment({
                     ...context.repo,
                     issue_number: pr.number,
-                    body: '<!-- codexia-registry-review-checklist -->\n## Registry maintainer review checklist\n\n- [ ] Public source repository and open-source license reviewed\n- [ ] Stable plugin id and API compatibility checked\n- [ ] Requested capabilities and data/network handling reviewed\n- [ ] Package digest matches the upstream release artifact\n- [ ] Ed25519 signature verifies against the pinned registry key\n- [ ] GitHub provenance verifies for the exact repo, tag, workflow, and digest\n- [ ] Upstream release notes reviewed\n- [ ] Previous verified release records remain unchanged'
+                    body: '<!-- codexia-registry-review-checklist -->\n## Registry maintainer review checklist\n\n- [ ] Public source repository and open-source license reviewed\n- [ ] Stable plugin id and API compatibility checked\n- [ ] Requested capabilities and data/network handling reviewed\n- [ ] Automated release verification passed for this PR head\n- [ ] Upstream release notes reviewed\n- [ ] Previous verified release records remain unchanged\n- [ ] Reviewer confirmed capabilities, data handling, limitations, and changelog'
                   });
                 }
                 return;

@@ -43,4 +43,13 @@ jobs:
               } else {
                 await github.rest.issues.createComment({ ...context.repo, issue_number: pr.number, body });
               }
+              const checklistMarker = '<!-- codexia-registry-review-checklist -->';
+              const checklist = comments.find(comment =>
+                comment.user?.type === 'Bot' && comment.body?.includes(checklistMarker)
+              );
+              if (checklist) {
+                const automated = passed ? '[x] Automated release verification passed for this PR head' : '[ ] Automated release verification passed for this PR head';
+                const checklistBody = `${checklistMarker}\n## Registry maintainer review checklist\n\n- [ ] Public source repository and open-source license reviewed\n- [ ] Stable plugin id and API compatibility checked\n- [ ] Requested capabilities and data/network handling reviewed\n- ${automated}\n- [ ] Upstream release notes reviewed\n- [ ] Previous verified release records remain unchanged\n- [ ] Reviewer confirmed capabilities, data handling, limitations, and changelog\n\nAutomation result: **${heading}** · [run details](${run.html_url})`;
+                await github.rest.issues.updateComment({ ...context.repo, comment_id: checklist.id, body: checklistBody });
+              }
             }
