@@ -1,0 +1,50 @@
+name: Registry PR intake
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  intake:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate PR template and registry paths
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const body = pr.body || '';
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              ...context.repo, pull_number: pr.number, per_page: 100
+            });
+            const paths = files.map(f => f.filename);
+            const isNew = body.includes('## New plugin listing');
+            const isUpdate = body.includes('## Plugin release update');
+            if (isNew === isUpdate) core.setFailed('Use exactly one registry PR template: New plugin listing or Plugin release update.');
+            const templateFields = isNew
+              ? ['Registry id:', 'Public source repository:', 'License (SPDX id):', 'Source tag and full commit:', 'Maintainer/contact:', 'Codexia plugin API range:', 'Package URL and filename:', 'SHA-256 digest:', 'Ed25519 public-key fingerprint:', 'GitHub provenance/attestation URL:', 'Link to upstream release history and exact release notes:']
+              : ['Registry plugin id:', 'Upstream GitHub Release URL:', 'Release tag and version:', 'Full source commit SHA:', 'Package URL and filename:', 'SHA-256 digest:', 'Release-history/changelog URL in the plugin repository:', 'Exact release-notes URL for this version:', 'Ed25519 public-key fingerprint:', 'Signed statement URL:', 'Detached signature URL:', 'GitHub provenance URL:'];
+            for (const field of templateFields) {
+              const line = body.split('\n').find(x => x.trim().startsWith('- ' + field));
+              if (!line || line.trim() === '- ' + field) core.setFailed(`PR template field is missing or blank: ${field}`);
+            }
+            const registryFiles = paths.filter(p => p.startsWith('registry/'));
+            if (!registryFiles.length) core.setFailed('Submission PR must change a registry/<plugin-id>/ entry.');
+            const ids = [...new Set(registryFiles.map(p => p.split('/')[1]).filter(Boolean))];
+            if (ids.length !== 1) core.setFailed('One plugin id per PR is required.');
+            const id = ids[0] || '';
+            if (!/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(id)) core.setFailed('Registry directory must use a stable reverse-domain id.');
+            if (isNew) {
+              for (const required of [`registry/${id}/plugin.json`, `registry/${id}/README.md`, `registry/${id}/CHANGELOG.md`, `registry/${id}/keys/ed25519.pub`]) {
+                if (!paths.includes(required)) core.setFailed(`New plugin PR is missing ${required}`);
+              }
+            }
+            if (paths.some(p => /(^|\/)(\.env|.*\.(pem|key|p12))$/.test(p))) core.setFailed('Private-key or environment files are forbidden in the registry.');
+            const checklist = `<!-- codexia-registry-review-checklist -->\n## Registry maintainer review checklist\n\n- [ ] Public source repository and open-source license reviewed\n- [ ] Stable plugin id and API compatibility checked\n- [ ] Requested capabilities and data/network handling reviewed\n- [ ] Package digest matches the upstream release artifact\n- [ ] Ed25519 signature verifies against the pinned registry key\n- [ ] GitHub provenance verifies for the exact repo, tag, workflow, and digest\n- [ ] Upstream release notes reviewed\n- [ ] Previous verified release records remain unchanged`;
+            if (context.payload.action === 'opened') {
+              const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number: pr.number, per_page: 100 });
+              if (!comments.some(c => c.body?.includes('<!-- codexia-registry-review-checklist -->'))) {
+                await github.rest.issues.createComment({ ...context.repo, issue_number: pr.number, body: checklist });
+              }
+            }

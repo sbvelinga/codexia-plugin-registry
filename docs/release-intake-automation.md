@@ -1,14 +1,14 @@
 # Automatic release intake (recommended)
 
-An action can file an issue when an upstream plugin repository publishes a GitHub Release. It should open an intake issue, not approve or add the release automatically.
+An action can file a **pull request** when an upstream plugin repository publishes a GitHub Release. It must not approve or add the release automatically.
 
 ## Recommended event flow
 
 1. Each listed plugin's upstream workflow publishes a GitHub Release and package, signature statement, detached Ed25519 signature, and GitHub artifact attestation.
 2. A GitHub App installed on the registry repository receives the upstream `release: published` webhook.
-3. The app maps the source repository to `registry/<plugin-id>/plugin.json`, verifies the repository is listed, then opens or updates an issue with plugin id, tag/version, release URL, source commit, package digest, signature URLs, provenance URL, and release-notes URL.
-4. Registry automation downloads bounded metadata and checks the two proofs. It labels the issue `verification-passed` or `verification-failed` with machine-readable reasons. It must not merge a PR, alter a verified release entry, grant capabilities, or publish a listing by itself.
-5. A maintainer opens the Update plugin PR, checks the upstream release notes, and completes the review checklist. A second maintainer is required for escalated cases in that checklist.
+3. The app maps the source repository to `registry/<plugin-id>/plugin.json`, verifies the repository is listed, and opens an Update plugin PR containing plugin id, tag/version, release URL, source commit, package digest, signature URLs, provenance URL, and release-notes URL.
+4. Registry automation downloads bounded metadata and checks both proofs. It reports machine-readable failures in the PR check and a comment. It must not merge, alter an existing verified record, grant capabilities, or publish a listing by itself.
+5. A maintainer checks the upstream release notes and completes the Update plugin PR checklist. A second maintainer is required for escalated cases in that checklist.
 
 ## Why use a GitHub App
 

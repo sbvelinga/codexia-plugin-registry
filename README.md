@@ -4,7 +4,7 @@ Public catalog proposal for open-source Codexia plugins and data packs. Closed-s
 
 ## Submission
 
-Open a Plugin submission issue with the public source repository, open-source license, stable plugin id, version, Codexia API range, package format, maintainer contact, Ed25519 public-key fingerprint, and requested capabilities with reasons. After initial review, submit a pull request using the **New plugin** template. Each plugin gets one directory under `registry/<plugin-id>/`; the PR template and [`docs/plugin-entry.md`](docs/plugin-entry.md) specify its files.
+All submissions are pull requests; issues are not an intake path. Submit a pull request using the **New plugin** template. Each plugin gets one directory under `registry/<plugin-id>/`; the PR template and [`docs/plugin-entry.md`](docs/plugin-entry.md) specify its files. The PR workflow checks the template and posts the review checklist as its first comment.
 
 ## Verify every release with both checks
 
