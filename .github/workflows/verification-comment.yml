@@ -1,0 +1,46 @@
+name: Report registry verification result
+on:
+  workflow_run:
+    workflows: [Verify registry release evidence]
+    types: [completed]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post verification result on the pull request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const associated = await github.paginate(
+              github.rest.repos.listPullRequestsAssociatedWithCommit,
+              { ...context.repo, commit_sha: run.head_sha, per_page: 100 }
+            );
+            const prs = associated.filter(pr => pr.head.sha === run.head_sha);
+            if (!prs.length) {
+              core.notice(`No pull request matches verification run ${run.html_url} at ${run.head_sha}.`);
+              return;
+            }
+            const passed = run.conclusion === 'success';
+            const marker = '<!-- codexia-release-verification-result -->';
+            const heading = passed ? 'Verified' : 'Failed';
+            const body = `${marker}\n## Release verification: ${heading}\n\n${passed
+              ? 'The registry verified the release package digest, Ed25519 statement, source tag and commit, and GitHub artifact provenance.'
+              : 'Release verification failed. This release must not be treated as verified. Open the Actions run for the failing check and details.'}\n\n[View verification run](${run.html_url}) · Result: \`${run.conclusion || run.status}\` · Commit: \`${run.head_sha}\``;
+            for (const pr of prs) {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                ...context.repo, issue_number: pr.number, per_page: 100
+              });
+              const existing = comments.find(comment =>
+                comment.user?.type === 'Bot' && comment.body?.includes(marker)
+              );
+              if (existing) {
+                await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
+              } else {
+                await github.rest.issues.createComment({ ...context.repo, issue_number: pr.number, body });
+              }
+            }
