@@ -1,11 +1,10 @@
 name: Registry PR intake
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, edited, synchronize]
 permissions:
   contents: read
-  pull-requests: write
-  issues: write
+  pull-requests: read
 jobs:
   intake:
     runs-on: ubuntu-latest
@@ -47,10 +46,3 @@ jobs:
               if (paths.some(p => !allowed.has(p))) core.setFailed('A release update may change only plugin.json and CHANGELOG.md for its registry entry.');
             }
             if (paths.some(p => /(^|\/)(\.env|.*\.(pem|key|p12))$/.test(p))) core.setFailed('Private-key or environment files are forbidden in the registry.');
-            const checklist = `<!-- codexia-registry-review-checklist -->\n## Registry maintainer review checklist\n\n- [ ] Public source repository and open-source license reviewed\n- [ ] Stable plugin id and API compatibility checked\n- [ ] Requested capabilities and data/network handling reviewed\n- [ ] Package digest matches the upstream release artifact\n- [ ] Ed25519 signature verifies against the pinned registry key\n- [ ] GitHub provenance verifies for the exact repo, tag, workflow, and digest\n- [ ] Upstream release notes reviewed\n- [ ] Previous verified release records remain unchanged`;
-            if ((isNew || isUpdate) && context.payload.action === 'opened') {
-              const comments = await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number: pr.number, per_page: 100 });
-              if (!comments.some(c => c.body?.includes('<!-- codexia-registry-review-checklist -->'))) {
-                await github.rest.issues.createComment({ ...context.repo, issue_number: pr.number, body: checklist });
-              }
-            }

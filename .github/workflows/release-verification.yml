@@ -1,6 +1,6 @@
 name: Verify registry release evidence
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, edited]
 permissions:
   contents: read
