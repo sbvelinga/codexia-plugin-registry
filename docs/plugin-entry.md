@@ -64,14 +64,15 @@ The initial format is intentionally human-readable and not yet a compatibility p
     },
     "provenance": {
       "url": "REPLACE_WITH_GITHUB_ATTESTATION_URL",
-      "subject_sha256": "REPLACE_WITH_SAME_PACKAGE_DIGEST"
+      "subject_sha256": "REPLACE_WITH_SAME_PACKAGE_DIGEST",
+      "signer_workflow": "example/keyword-coder/.github/workflows/release.yml"
     },
     "status": "verified"
   }]
 }
 ```
 
-The example values are placeholders, not valid verification evidence. A release statement's canonicalization and exact signed bytes must be specified by the registry validator before automated verification ships. The release signature must bind all identity and artifact fields above; its provenance subject digest must equal `package.sha256`.
+The example values are placeholders, not valid verification evidence. The exact signed bytes and statement schema are specified in [`registry-format.md`](registry-format.md). The release signature must bind all identity and artifact fields above; its provenance subject digest must equal `package.sha256`. The trusted workflow identity is required so the automated verifier can reject attestations from a different workflow.
 
 ## New plugin PR files
 

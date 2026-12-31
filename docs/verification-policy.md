@@ -1,4 +1,4 @@
-# Release verification policy (draft)
+# Release verification policy
 
 A release is listed only when both controls pass:
 
@@ -9,4 +9,4 @@ Require public source and an open-source license that allows redistribution of t
 
 Catalog release records are append-only. A withdrawn release remains visible as revoked with reason, time, and maintainer. A compromised key triggers revocation of affected versions and a reviewed rotation. Institutional deployments pin the registry commit and exact hashes.
 
-This policy is a draft. Codexia currently verifies Ed25519 package signatures against local trusted keys but does not yet verify GitHub provenance or enforce registry membership.
+The registry's `Verify registry release evidence` Action enforces the cryptographic checks on a new or appended release record using the contract in [`registry-format.md`](registry-format.md). It also checks the upstream tag-to-commit binding and leaves review and merge to maintainers. Codexia itself currently verifies Ed25519 package signatures against locally trusted keys; registry discovery, GitHub provenance checks, and institutional enforcement in the app are not yet implemented.
