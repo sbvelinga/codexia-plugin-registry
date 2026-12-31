@@ -1,7 +1,7 @@
 name: Enforce registry PR policy
 on:
   pull_request:
-    types: [opened, reopened, edited, synchronize]
+    types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft]
   schedule:
     - cron: '*/15 * * * *'
 permissions:
@@ -24,7 +24,8 @@ jobs:
               'plugin-update': ['1d76db', 'Plugin release update'],
               'template-notice': ['fbca04', 'Submission needs the required PR template'],
               'out-of-scope': ['d73a4a', 'Not a plugin submission or release update'],
-              'maintainer-pr': ['5319e7', 'PR from the repository owner']
+              'maintainer-pr': ['5319e7', 'PR from the repository owner'],
+              'release-hold': ['b60205', '72-hour release observation period']
             };
             async function ensureLabel(name) {
               try {
@@ -102,6 +103,22 @@ jobs:
                 await removeLabel(pr.number, result.kind === 'plugin-submission' ? 'plugin-update' : 'plugin-submission');
                 await removeLabel(pr.number, 'template-notice');
                 await removeLabel(pr.number, 'out-of-scope');
+                if (result.kind === 'plugin-update') {
+                  const holdMs = 72 * 60 * 60 * 1000;
+                  const elapsed = Date.now() - new Date(pr.created_at).getTime();
+                  if (elapsed < holdMs) {
+                    await addLabel(pr.number, 'release-hold');
+                    if (!pr.draft) await github.graphql('mutation($id: ID!) { convertPullRequestToDraft(input: { pullRequestId: $id }) { pullRequest { isDraft } } }', { id: pr.node_id });
+                    const holdComments = await commentsFor(pr.number);
+                    if (!holdComments.some(c => c.user?.type === 'Bot' && c.body?.includes('<!-- codexia-release-hold -->'))) {
+                      const readyAt = new Date(new Date(pr.created_at).getTime() + holdMs).toISOString();
+                      await github.rest.issues.createComment({ ...context.repo, issue_number: pr.number, body: `<!-- codexia-release-hold -->\nThis release update is in a 72-hour supply-chain observation period. It remains a draft and cannot be approved yet. Earliest review time: ${readyAt}.` });
+                    }
+                  } else {
+                    await removeLabel(pr.number, 'release-hold');
+                    if (pr.draft) await github.graphql('mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { isDraft } } }', { id: pr.node_id });
+                  }
+                }
                 const comments = await commentsFor(pr.number);
                 if (!comments.some(comment => comment.user?.type === 'Bot' && comment.body?.includes('<!-- codexia-registry-review-checklist -->'))) {
                   await github.rest.issues.createComment({
