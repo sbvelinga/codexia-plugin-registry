@@ -1,0 +1,145 @@
+name: Enforce registry PR policy
+on:
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize]
+  schedule:
+    - cron: '*/15 * * * *'
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Label, notice, or close pull requests
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const OWNER = 'sbvelinga';
+            const NOTICE = '<!-- codexia-registry-template-notice -->';
+            const OUT_OF_SCOPE = '<!-- codexia-registry-out-of-scope -->';
+            const labelSpecs = {
+              'plugin-submission': ['2367a1', 'New plugin submission'],
+              'plugin-update': ['1d76db', 'Plugin release update'],
+              'template-notice': ['fbca04', 'Submission needs the required PR template'],
+              'out-of-scope': ['d73a4a', 'Not a plugin submission or release update'],
+              'maintainer-pr': ['5319e7', 'PR from the repository owner']
+            };
+            async function ensureLabel(name) {
+              try {
+                await github.rest.issues.getLabel({ ...context.repo, name });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+                const [color, description] = labelSpecs[name];
+                try {
+                  await github.rest.issues.createLabel({ ...context.repo, name, color, description });
+                } catch (createError) {
+                  if (createError.status !== 422) throw createError;
+                }
+              }
+            }
+            async function addLabel(number, name) {
+              await ensureLabel(name);
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: number, labels: [name] });
+            }
+            async function removeLabel(number, name) {
+              try {
+                await github.rest.issues.removeLabel({ ...context.repo, issue_number: number, name });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+            }
+            async function filesFor(number) {
+              return await github.paginate(github.rest.pulls.listFiles, { ...context.repo, pull_number: number, per_page: 100 });
+            }
+            function classify(pr, files) {
+              const body = pr.body || '';
+              const paths = files.map(file => file.filename);
+              const isNew = body.includes('## New plugin listing');
+              const isUpdate = body.includes('## Plugin release update');
+              const registryChange = paths.some(path => path.startsWith('registry/'));
+              const titleSuggestsPlugin = /(new plugin|plugin submission|plugin release|release update)/i.test(pr.title || '');
+              const candidate = isNew || isUpdate || registryChange || titleSuggestsPlugin;
+              if (!candidate || isNew === isUpdate) return { candidate, valid: false, kind: null };
+              const fields = isNew
+                ? ['Registry id:', 'Public source repository:', 'License (SPDX id):', 'Source tag and full commit:', 'Maintainer/contact:', 'Codexia plugin API range:', 'Package URL and filename:', 'SHA-256 digest:', 'Ed25519 public-key fingerprint:', 'GitHub provenance/attestation URL:', 'Link to upstream release history and exact release notes:']
+                : ['Registry plugin id:', 'Upstream GitHub Release URL:', 'Release tag and version:', 'Full source commit SHA:', 'Package URL and filename:', 'SHA-256 digest:', 'Release-history/changelog URL in the plugin repository:', 'Exact release-notes URL for this version:', 'Ed25519 public-key fingerprint:', 'Signed statement URL:', 'Detached signature URL:', 'GitHub provenance URL:'];
+              const bodyLines = body.split('\n');
+              const fieldsPresent = fields.every(field => {
+                const line = bodyLines.find(text => text.trim().startsWith('- ' + field));
+                return line && line.trim() !== '- ' + field;
+              });
+              const registryPaths = paths.filter(path => path.startsWith('registry/'));
+              const ids = [...new Set(registryPaths.map(path => path.split('/')[1]).filter(Boolean))];
+              if (ids.length !== 1 || !/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(ids[0] || '')) return { candidate, valid: false, kind: null };
+              const id = ids[0];
+              const allowed = isNew
+                ? [`registry/${id}/plugin.json`, `registry/${id}/README.md`, `registry/${id}/CHANGELOG.md`, `registry/${id}/keys/ed25519.pub`]
+                : [`registry/${id}/plugin.json`, `registry/${id}/CHANGELOG.md`];
+              const pathsAllowed = paths.length === allowed.length && paths.every(path => allowed.includes(path));
+              return { candidate, valid: fieldsPresent && pathsAllowed, kind: isNew ? 'plugin-submission' : 'plugin-update' };
+            }
+            async function commentsFor(number) {
+              return await github.paginate(github.rest.issues.listComments, { ...context.repo, issue_number: number, per_page: 100 });
+            }
+            async function notice(pr, comments) {
+              if (pr.labels.some(label => label.name === 'template-notice')) return;
+              await addLabel(pr.number, 'template-notice');
+              const deadline = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: pr.number,
+                body: `${NOTICE}\nThis appears to be a plugin submission or release update, but it does not follow the required PR template or file layout. Please edit this PR to use exactly one provided template and keep its changes within the allowed registry entry. If you want a change to the registry itself, open an issue to discuss it.\n\nYou have 48 hours from this notice (${deadline}) to bring the PR into template compliance. If it is still noncompliant after that, this PR will be closed automatically.`
+              });
+            }
+            async function processPR(pr, closeExpired) {
+              if (pr.state !== 'open') return;
+              const files = await filesFor(pr.number);
+              const result = classify(pr, files);
+              if (result.valid) {
+                await addLabel(pr.number, result.kind);
+                await removeLabel(pr.number, result.kind === 'plugin-submission' ? 'plugin-update' : 'plugin-submission');
+                await removeLabel(pr.number, 'template-notice');
+                await removeLabel(pr.number, 'out-of-scope');
+                return;
+              }
+              if (!result.candidate) {
+                if (pr.user.login.toLowerCase() === OWNER) {
+                  await addLabel(pr.number, 'maintainer-pr');
+                  return;
+                }
+                await addLabel(pr.number, 'out-of-scope');
+                const comments = await commentsFor(pr.number);
+                if (!comments.some(comment => comment.user?.type === 'Bot' && comment.body?.includes(OUT_OF_SCOPE))) {
+                  await github.rest.issues.createComment({
+                    ...context.repo,
+                    issue_number: pr.number,
+                    body: `${OUT_OF_SCOPE}\nThis repository accepts pull requests only for new plugin listings and plugin release updates using the provided templates. Please open an issue to request or discuss other repository changes. This PR is being closed automatically.`
+                  });
+                }
+                await github.rest.pulls.update({ ...context.repo, pull_number: pr.number, state: 'closed' });
+                return;
+              }
+              const comments = await commentsFor(pr.number);
+              const hadNotice = pr.labels.some(label => label.name === 'template-notice');
+              if (!hadNotice) await notice(pr, comments);
+              if (!closeExpired || !hadNotice) return;
+              const notices = comments
+                .filter(comment => comment.user?.type === 'Bot' && comment.body?.includes(NOTICE))
+                .sort((left, right) => new Date(left.created_at) - new Date(right.created_at));
+              const latest = notices.at(-1);
+              if (!latest || Date.now() - new Date(latest.created_at).getTime() < 48 * 60 * 60 * 1000) return;
+              await github.rest.issues.createComment({
+                ...context.repo,
+                issue_number: pr.number,
+                body: 'The 48-hour template notice period has passed and this PR still does not match an accepted plugin submission or release update template. It has been closed. Please open an issue to discuss requested registry changes, then use the appropriate PR template for plugin submissions and updates.'
+              });
+              await github.rest.pulls.update({ ...context.repo, pull_number: pr.number, state: 'closed' });
+            }
+            if (context.eventName === 'schedule') {
+              const openPRs = await github.paginate(github.rest.pulls.list, { ...context.repo, state: 'open', per_page: 100 });
+              for (const pr of openPRs) await processPR(pr, true);
+            } else {
+              await processPR(context.payload.pull_request, false);
+            }

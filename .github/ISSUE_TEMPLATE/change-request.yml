@@ -1,0 +1,22 @@
+name: Registry change request
+description: Discuss a requested change to the registry, its rules, or its repository files.
+title: "[Change request]: "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Issues are for discussion and change requests. New plugin listings and plugin release updates must be submitted with the matching pull request template.
+  - type: textarea
+    id: change
+    attributes:
+      label: What change are you requesting?
+      description: Explain what should change and why.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context or examples
+      description: Include links or examples that help maintainers assess the request.
+    validations:
+      required: false

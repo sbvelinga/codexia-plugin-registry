@@ -4,7 +4,19 @@ Public catalog proposal for open-source Codexia plugins and data packs. Closed-s
 
 ## Submission
 
-All submissions are pull requests; issues are not an intake path. Submit a pull request using the **New plugin** template. Each plugin gets one directory under `registry/<plugin-id>/`; the PR template and [`docs/plugin-entry.md`](docs/plugin-entry.md) specify its files. The PR intake workflow checks the template and posts the review checklist as its first comment. A second required check validates the registry entry and verifies the new release's tag, bounded package download, digest, Ed25519 statement, and GitHub artifact attestation. Neither workflow approves or merges a submission.
+Only pull requests using the **New plugin** or **Plugin release update** template are accepted. Do not open PRs that directly edit other files in this repository; the accepted-plugin list below is generated automatically. Plugin submissions and release updates are never filed as issues.
+
+The PR intake workflow labels valid submissions and posts the maintainer review checklist as the first comment. A second check validates the registry entry and verifies the release tag, bounded package download, digest, Ed25519 statement, and GitHub artifact attestation. PRs that appear to be submissions but do not follow the template get a notice and 48 hours to fix it. Other PRs are automatically closed, except PRs opened by [@sbvelinga](https://github.com/sbvelinga).
+
+If you want a change to the registry rules, website, or repository files, open an issue to discuss it. If a submission needs revisions, use an issue to discuss the requested changes, then update or reopen the submission through the appropriate PR template.
+
+## Accepted plugins
+
+This list is generated from accepted registry entries. It updates after an approved plugin or release update is merged.
+
+<!-- accepted-plugins:start -->
+No plugins have been accepted yet.
+<!-- accepted-plugins:end -->
 
 ## Verify every release with both checks
 
@@ -13,7 +25,7 @@ All submissions are pull requests; issues are not an intake path. Submit a pull 
 
 Both must verify. Release entries are immutable; updates add a new version. Key rotation and revocation require explicit reviewed records. Institutions should pin a registry commit and allow-list exact package digests.
 
-For a new release, use the **Update plugin** pull request template and include the plugin repository's release-history link and exact release notes. Maintainers use [`docs/review-checklist.md`](docs/review-checklist.md) for admission and release reviews.
+For a new release, use the **Plugin release update** pull request template and include the plugin repository's release-history link and exact release notes. Maintainers use [`docs/review-checklist.md`](docs/review-checklist.md) for admission and release reviews.
 
 See `docs/verification-policy.md`, `docs/registry-format.md`, and [`docs/plugin-entry.md`](docs/plugin-entry.md) for the registry contract. The main Codexia repository is currently private: [codexia/codexia-rs](https://github.com/codexia/codexia-rs). Codexia's existing host supports content-hash grants and Ed25519 signatures against locally trusted keys; registry discovery, provenance checks, and strict institutional enforcement in the app are not implemented yet.
 
