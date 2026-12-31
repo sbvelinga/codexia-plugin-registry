@@ -12,7 +12,7 @@ jobs:
     steps:
       # Use only the verifier from the trusted base branch. Never check out or run PR code.
       - name: Check out trusted verifier
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
