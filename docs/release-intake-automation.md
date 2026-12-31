@@ -1,17 +1,18 @@
-# Automatic release intake (future enhancement)
+# Automatic release update PRs
 
-An action can file a **pull request** when an upstream plugin repository publishes a GitHub Release. It must not approve or add the release automatically.
+An upstream plugin maintainer can configure a release workflow to send a `repository_dispatch` webhook to this repository. The registry action validates the plugin id and release evidence, prepares an update using the **Plugin release update** template, and opens a pull request. CI then verifies the release. The action never approves or merges the update.
 
 ## Recommended event flow
 
-1. Each listed plugin's upstream workflow publishes a GitHub Release and package, signature statement, detached Ed25519 signature, and GitHub artifact attestation.
-2. A GitHub App installed on the registry repository receives the upstream `release: published` webhook.
-3. The app maps the source repository to `registry/<plugin-id>/plugin.json`, verifies the repository is listed, and opens an Update plugin PR containing plugin id, tag/version, release URL, source commit, package digest, signature URLs, provenance URL, and release-notes URL.
-4. The registry PR workflows validate the template and entry, download bounded evidence, verify both proofs, and report failures in required checks. They must not merge, alter an existing verified record, grant capabilities, or publish a listing by themselves.
-5. A maintainer checks the upstream release notes and completes the Update plugin PR checklist. A second maintainer is required for escalated cases in that checklist.
+1. The plugin repo publishes a GitHub Release with package, signed statement, detached signature, and GitHub artifact attestation.
+2. Its release workflow reads the published release metadata and sends `event_type: plugin_release` with plugin id, source repository, tag, version, commit, asset names/URLs, SHA-256, statement/signature URLs, provenance URL, and notes URL.
+3. The plugin maintainer configures a fine-grained token as `CODEXIA_REGISTRY_TOKEN`, restricted to this registry with Contents: read/write and Pull requests: read/write. The workflow sends the dispatch to `sbvelinga/codexia-plugin-registry`.
+4. The registry action confirms the source repository matches the listed plugin, validates the tag and release evidence fields, appends one release record and changelog summary on a bot branch, and files an update PR with the exact update-template fields.
+5. Registry CI verifies the PR. Update PRs remain open for a 72-hour observation period before maintainer approval. The hold begins at PR creation and exists to allow time for supply-chain incident reports; it is not an automated approval.
+6. A maintainer reviews the upstream notes and checklist. The action cannot merge, mark evidence verified, grant capabilities, or bypass CI.
 
 ## Why use a GitHub App
 
-`repository_dispatch` can trigger a workflow in this registry, but a plugin repository's default `GITHUB_TOKEN` cannot create a pull request in a different repository. A cross-repository PAT would work but grants broader long-lived access. Prefer a narrowly scoped GitHub App with permission to read release metadata and create/update pull requests on this registry only. Store its private key as an Actions secret, rotate it, and never place credentials in plugin repositories or event payloads.
+The upstream repository's default `GITHUB_TOKEN` cannot write to this registry. For this example setup, the plugin maintainer supplies a fine-grained token restricted to this registry with only the permissions above and stores it as an Actions secret. Never put the token in the dispatch payload or logs. A registry-owned GitHub App service can replace these per-plugin tokens later; it would receive upstream `release: published` webhooks and dispatch the same validated event. A GitHub Actions workflow alone cannot receive arbitrary external webhooks without a caller or webhook service.
 
-Submissions and release updates are pull requests only. A GitHub App that files release-update PRs from upstream release events is a later convenience and does not change the required PR review or verification checks. Do not use issues as the intake path.
+Submissions and release updates are pull requests only. Issues are for change requests and discussion, not plugin intake.
