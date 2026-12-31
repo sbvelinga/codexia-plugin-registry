@@ -150,9 +150,13 @@ jobs:
               for (const pr of openPRs) await processPR(pr, true);
             } else {
               // pull_request runs untrusted merge-ref workflow code with a read-only token on forks.
-              // Keep this path side-effect free; the trusted scheduled run performs writes.
+              // Same-repository PRs have a writable token; fork PRs wait for the trusted scheduled run.
               const pr = context.payload.pull_request;
-              const result = classify(pr, await filesFor(pr.number));
-              if (!result.candidate) core.notice('This PR is outside the plugin submission/update templates; trusted scheduled policy will close it.');
-              else if (!result.valid) core.notice('Submission template or registry paths need correction; trusted scheduled policy will post the 48-hour notice.');
+              if (pr.head.repo?.full_name === `${context.repo.owner}/${context.repo.repo}`) {
+                await processPR(pr, false);
+              } else {
+                const result = classify(pr, await filesFor(pr.number));
+                if (!result.candidate) core.notice('This PR is outside the plugin submission/update templates; trusted scheduled policy will close it.');
+                else if (!result.valid) core.notice('Submission template or registry paths need correction; trusted scheduled policy will post the 48-hour notice.');
+              }
             }
