@@ -10,6 +10,7 @@ Use this template to add one open-source plugin. Directory and file requirements
 - License (SPDX id):
 - Source tag and full commit:
 - Maintainer/contact:
+- Listing permission: I am authorized to submit this plugin and permit the Codexia Plugin Registry to display its submitted metadata, describe the plugin, link to its source and releases, and retain release verification records.
 - Codexia plugin API range:
 - Contribution type(s):
 

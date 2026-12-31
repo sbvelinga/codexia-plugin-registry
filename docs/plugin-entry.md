@@ -85,6 +85,8 @@ registry/<plugin-id>/keys/ed25519.pub
 
 The README gives users a plain-language description, supported Codexia versions, installation notes, and known limitations. The changelog links to upstream release history and records what was reviewed for the initial version.
 
+The plugin maintainer must authorize this registry to display the submitted listing metadata and description, link to source/releases, and keep verification records. This does not change the plugin's own license or grant reuse rights to another registry. A separate registry needs permission from the plugin maintainer and must have rights to its own catalog materials. The repository-level boundaries are in [`LICENSE`](../LICENSE).
+
 ## Release update PR files
 
 ```text

@@ -1,0 +1,41 @@
+# Licensing and rights in this repository
+
+Copyright (c) 2026 Codexia contributors. All rights reserved, except where a
+file or section expressly identifies a different license or rights holder.
+
+## Registry materials
+
+The original registry website and documentation, registry-specific workflow
+and tooling, catalog selection and arrangement, and other original materials
+in this repository are not licensed for copying, redistribution, republication,
+or use to create or operate another plugin registry. No license to reproduce
+or mirror this registry is granted by public access to the repository. Contact
+the registry maintainer for written permission.
+
+## Codexia software
+
+Codexia-owned software code in this repository, if any, is licensed on the same
+dual-license basis as the Codexia application: users may choose either the MIT
+License (`LICENSE-MIT`) or Apache License 2.0 (`LICENSE-APACHE`). This code
+license does not grant rights to the registry materials described above.
+
+## Plugin listings and plugin material
+
+A registry listing does not transfer or change the plugin's source-code,
+package, documentation, artwork, name, or trademark rights. Each plugin remains
+under the license stated by its maintainer in its source repository. This
+repository does not include plugin source code or grant a license to copy it.
+
+By submitting a plugin, its authorized maintainer must expressly permit this
+registry to identify and describe the plugin, display the submitted metadata,
+link to its source and releases, and retain release verification records. This
+permission is limited to this registry. It does not authorize another person
+to reproduce this registry, or grant another registry permission to list the
+plugin. Another registry must obtain permission directly from the plugin's
+maintainer and from the rights holder for any registry materials it uses.
+
+## Names and marks
+
+Nothing here grants permission to use the Codexia name, logo, or other marks,
+or any plugin author's names or marks, beyond the limited identification and
+linking permission expressly given for a listing in this registry.

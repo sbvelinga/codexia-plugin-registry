@@ -2,6 +2,10 @@
 
 Public catalog proposal for open-source Codexia plugins and data packs. Closed-source plugins are not accepted. A registry listing is not a capability grant and does not mean Codexia already enforces registry membership; app integration is a separate follow-up.
 
+## License and reuse
+
+Registry materials are all rights reserved: this repository does not grant permission to copy, mirror, republish, or create another registry from its materials. Codexia-owned software code, if present, follows the app's MIT OR Apache-2.0 license. Plugin code, packages, documentation, names, and marks remain under their owners' terms. Listing a plugin here does not grant another registry permission to include it; that registry must obtain permission from the plugin maintainer. See [`LICENSE`](LICENSE).
+
 ## Submission
 
 Only pull requests using the **New plugin** or **Plugin release update** template are accepted. Do not open PRs that directly edit other files in this repository; the accepted-plugin list below is generated automatically. Plugin submissions and release updates are never filed as issues.

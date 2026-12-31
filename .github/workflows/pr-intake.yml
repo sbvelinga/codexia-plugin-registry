@@ -23,8 +23,8 @@ jobs:
             const isUpdate = body.includes('## Plugin release update');
             if (isNew === isUpdate) core.setFailed('Use exactly one registry PR template: New plugin listing or Plugin release update.');
             const templateFields = isNew
-              ? ['Registry id:', 'Public source repository:', 'License (SPDX id):', 'Source tag and full commit:', 'Maintainer/contact:', 'Codexia plugin API range:', 'Package URL and filename:', 'SHA-256 digest:', 'Ed25519 public-key fingerprint:', 'GitHub provenance/attestation URL:', 'Link to upstream release history and exact release notes:']
-              : ['Registry plugin id:', 'Upstream GitHub Release URL:', 'Release tag and version:', 'Full source commit SHA:', 'Package URL and filename:', 'SHA-256 digest:', 'Release-history/changelog URL in the plugin repository:', 'Exact release-notes URL for this version:', 'Ed25519 public-key fingerprint:', 'Signed statement URL:', 'Detached signature URL:', 'GitHub provenance URL:'];
+              ? ['Registry id:', 'Public source repository:', 'License (SPDX id):', 'Source tag and full commit:', 'Maintainer/contact:', 'Listing permission:', 'Codexia plugin API range:', 'Package URL and filename:', 'SHA-256 digest:', 'Ed25519 public-key fingerprint:', 'GitHub provenance/attestation URL:', 'Link to upstream release history and exact release notes:']
+              : ['Registry plugin id:', 'Maintainer authorization:', 'Upstream GitHub Release URL:', 'Release tag and version:', 'Full source commit SHA:', 'Package URL and filename:', 'SHA-256 digest:', 'Release-history/changelog URL in the plugin repository:', 'Exact release-notes URL for this version:', 'Ed25519 public-key fingerprint:', 'Signed statement URL:', 'Detached signature URL:', 'GitHub provenance URL:'];
             for (const field of templateFields) {
               const line = body.split('\n').find(x => x.trim().startsWith('- ' + field));
               if (!line || line.trim() === '- ' + field) core.setFailed(`PR template field is missing or blank: ${field}`);

@@ -6,6 +6,7 @@
 - [ ] Stable reverse-domain id is unique and agrees with upstream `plugin.json`.
 - [ ] Source repository is public; license is open source and covers the submitted code and redistribution.
 - [ ] Maintainer identities and contact links are present; signing key is published in the source repo and registry entry.
+- [ ] Submitter is authorized by the plugin maintainer and the listing permission in the PR covers this registry's metadata, descriptions, links, and verification records.
 - [ ] Plugin API range and contribution types match the package manifest and current Codexia contracts.
 - [ ] Every requested capability is disclosed and justified; no unexplained or broader request is accepted.
 - [ ] Source at the recorded tag and commit was reviewed; package can be reproduced or its build path is documented.

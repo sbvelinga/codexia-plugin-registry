@@ -5,6 +5,7 @@ Use this template to append one immutable release to an existing registry entry.
 ### Release identity
 
 - Registry plugin id:
+- Maintainer authorization: I am authorized by the plugin maintainer to submit this release update and maintain its listing in the Codexia Plugin Registry.
 - Upstream source repository:
 - Upstream GitHub Release URL:
 - Release tag and version:
