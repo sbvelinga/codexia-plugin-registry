@@ -1,6 +1,6 @@
 name: Enforce registry PR policy
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, edited, synchronize]
   schedule:
     - cron: '*/15 * * * *'
@@ -102,6 +102,14 @@ jobs:
                 await removeLabel(pr.number, result.kind === 'plugin-submission' ? 'plugin-update' : 'plugin-submission');
                 await removeLabel(pr.number, 'template-notice');
                 await removeLabel(pr.number, 'out-of-scope');
+                const comments = await commentsFor(pr.number);
+                if (!comments.some(comment => comment.user?.type === 'Bot' && comment.body?.includes('<!-- codexia-registry-review-checklist -->'))) {
+                  await github.rest.issues.createComment({
+                    ...context.repo,
+                    issue_number: pr.number,
+                    body: '<!-- codexia-registry-review-checklist -->\n## Registry maintainer review checklist\n\n- [ ] Public source repository and open-source license reviewed\n- [ ] Stable plugin id and API compatibility checked\n- [ ] Requested capabilities and data/network handling reviewed\n- [ ] Package digest matches the upstream release artifact\n- [ ] Ed25519 signature verifies against the pinned registry key\n- [ ] GitHub provenance verifies for the exact repo, tag, workflow, and digest\n- [ ] Upstream release notes reviewed\n- [ ] Previous verified release records remain unchanged'
+                  });
+                }
                 return;
               }
               if (!result.candidate) {
@@ -141,5 +149,10 @@ jobs:
               const openPRs = await github.paginate(github.rest.pulls.list, { ...context.repo, state: 'open', per_page: 100 });
               for (const pr of openPRs) await processPR(pr, true);
             } else {
-              await processPR(context.payload.pull_request, false);
+              // pull_request runs untrusted merge-ref workflow code with a read-only token on forks.
+              // Keep this path side-effect free; the trusted scheduled run performs writes.
+              const pr = context.payload.pull_request;
+              const result = classify(pr, await filesFor(pr.number));
+              if (!result.candidate) core.notice('This PR is outside the plugin submission/update templates; trusted scheduled policy will close it.');
+              else if (!result.valid) core.notice('Submission template or registry paths need correction; trusted scheduled policy will post the 48-hour notice.');
             }
