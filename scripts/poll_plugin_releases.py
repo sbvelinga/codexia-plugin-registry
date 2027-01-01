@@ -184,16 +184,40 @@ def summarize_release_notes(body, tag, plugin_id, max_length=400):
     if not isinstance(body, str):
         return fallback
     lines = []
+    changelog_lines = []
     for raw in body.splitlines():
         line = re.sub(r"^#{1,6}\s+", "", raw.strip())
-        if line and not line.startswith("<!--"):
+        if not line or line.startswith("<!--"):
+            continue
+        if line.startswith("**Full Changelog**:"):
+            changelog_lines.append(line)
+        else:
             lines.append(line)
-    cleaned = re.sub(r"\s+", " ", " ".join(lines)).strip()
+    chosen = lines if lines else changelog_lines
+    cleaned = re.sub(r"\s+", " ", " ".join(chosen)).strip()
     if not cleaned:
         return fallback
     if len(cleaned) <= max_length:
         return cleaned
     return cleaned[: max_length - 1].rstrip() + "…"
+
+
+def format_copied_release_notes(body, release_url, max_chars=16000):
+    """Sanitize and blockquote upstream release notes for safe inclusion in a PR."""
+    if not isinstance(body, str) or not body.strip():
+        return f"> No release notes were published on the upstream GitHub Release. See: {release_url}"
+    text = body.replace("\r\n", "\n").replace("\r", "\n").strip()
+    truncated = False
+    if len(text) > max_chars:
+        text = text[:max_chars].rstrip()
+        truncated = True
+    text = text.replace("<!--", "&lt;!--").replace("-->", "--&gt;")
+    text = text.replace("## New plugin listing", "(upstream heading) New plugin listing")
+    text = text.replace("## Plugin release update", "(upstream heading) Plugin release update")
+    quoted = "\n".join(f"> {line}" if line else ">" for line in text.splitlines())
+    if truncated:
+        quoted += f"\n>\n> … (truncated; see full notes at {release_url})"
+    return quoted
 
 
 def update_branch_name(plugin_id, version):
@@ -347,6 +371,7 @@ def check_plugin_entry(plugin_dir_name, entry, client, registry_repo=None):
         "release_notes_url": release_url,
         "signer_workflow": signer_workflow,
         "summary": summarize_release_notes(latest.get("body"), tag, plugin_dir_name),
+        "release_notes": format_copied_release_notes(latest.get("body"), release_url),
     }
     return {"branch": branch, "payload": payload}, f"{plugin_dir_name}: ready to propose {version}"
 

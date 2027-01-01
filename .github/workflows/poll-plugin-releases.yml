@@ -6,6 +6,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
+  attestations: read
 jobs:
   poll-and-propose:
     runs-on: ubuntu-latest
@@ -17,11 +19,13 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           UPDATES_OUTPUT: .release-updates.json
         run: python3 scripts/poll_plugin_releases.py
-      - name: Open draft update PRs
-        # Note: PRs created with GITHUB_TOKEN do not automatically trigger pull_request workflows.
-        # pr-policy.yml also runs on a 15-minute schedule; verify-release runs when triggered or on maintainer re-run.
+      - name: Open draft update PRs and verify evidence
+        # Running verify_pr.py here on the trusted base branch ensures bot-opened PRs get an immediate
+        # Verified/Failed result even if GitHub holds pull_request checks for first-time contributor approval.
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -39,13 +43,19 @@ jobs:
               print("No new plugin releases to propose.")
               raise SystemExit(0)
 
+          repo = os.environ["GITHUB_REPOSITORY"]
+          run_url = os.environ["RUN_URL"]
           base_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          marker = "<!-- codexia-release-verification-result -->"
+
           for item in updates:
               branch = item["branch"]
               payload = item["payload"]
               plugin_id = payload["plugin_id"]
               version = payload["version"]
 
+              pr_url = None
+              head_sha = None
               subprocess.run(["git", "checkout", "-B", branch, base_sha], check=True)
               try:
                   env = dict(os.environ, RELEASE_EVENT=json.dumps(payload))
@@ -56,8 +66,9 @@ jobs:
                       check=True,
                   )
                   subprocess.run(["git", "commit", "-m", f"chore: propose {plugin_id} {version}"], check=True)
+                  head_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
                   subprocess.run(["git", "push", "origin", branch], check=True)
-                  subprocess.run(
+                  pr_url = subprocess.check_output(
                       [
                           "gh", "pr", "create",
                           "--draft",
@@ -66,11 +77,38 @@ jobs:
                           "--title", f"Update {plugin_id} to {version}",
                           "--body-file", ".release-update-pr.md",
                       ],
-                      check=True,
-                  )
+                      text=True,
+                  ).strip()
+                  print(f"Created draft PR: {pr_url}")
               finally:
                   Path(".release-update-pr.md").unlink(missing_ok=True)
                   subprocess.run(["git", "checkout", "--force", base_sha], check=True)
+
+              if pr_url and head_sha:
+                  pr_number = pr_url.rstrip("/").rsplit("/", 1)[-1]
+                  verify_env = dict(
+                      os.environ,
+                      PR_NUMBER=pr_number,
+                      BASE_SHA=base_sha,
+                      HEAD_SHA=head_sha,
+                      HEAD_REPOSITORY=repo,
+                  )
+                  result = subprocess.run(["python3", "scripts/verify_pr.py"], env=verify_env)
+                  passed = result.returncode == 0
+                  heading = "Verified" if passed else "Failed"
+                  detail = (
+                      "The registry verified the release package digest, Ed25519 statement, source tag and commit, and GitHub artifact provenance."
+                      if passed
+                      else "Release verification failed. This release must not be treated as verified. Open the Actions run for the failing check and details."
+                  )
+                  comment_body = (
+                      f"{marker}\n## Release verification: {heading}\n\n{detail}\n\n"
+                      f"[View poller run]({run_url}) · Result: `{'success' if passed else 'failure'}` · Commit: `{head_sha}`"
+                  )
+                  subprocess.run(
+                      ["gh", "pr", "comment", pr_number, "--body", comment_body],
+                      check=True,
+                  )
           PY
       - name: Remove temporary poll output
         if: always()

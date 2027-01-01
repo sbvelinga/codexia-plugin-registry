@@ -31,6 +31,18 @@ if not payload["package_url"].endswith("/" + urllib.parse.quote(payload["package
     raise SystemExit("package_url must end with the declared package filename")
 
 summary_line = " ".join(payload["summary"].split())
+raw_notes = payload.get("release_notes")
+if isinstance(raw_notes, str) and raw_notes.strip():
+    copied_notes = raw_notes.replace("\r\n", "\n").replace("\r", "\n").strip()
+    copied_notes = copied_notes.replace("<!--", "&lt;!--").replace("-->", "--&gt;")
+    copied_notes = copied_notes.replace("## New plugin listing", "(upstream heading) New plugin listing")
+    copied_notes = copied_notes.replace("## Plugin release update", "(upstream heading) Plugin release update")
+    if len(copied_notes) > 20000:
+        copied_notes = copied_notes[:20000].rstrip() + f"\n>\n> … (truncated; see {payload['release_notes_url']})"
+    if not all(line.startswith(">") for line in copied_notes.splitlines()):
+        copied_notes = "\n".join(f"> {line}" if line else ">" for line in copied_notes.splitlines())
+else:
+    copied_notes = f"> {summary_line}"
 
 path = Path("registry") / plugin_id / "plugin.json"
 entry = json.loads(path.read_text(encoding="utf-8"))
@@ -52,7 +64,7 @@ entry["releases"].append(release)
 path.write_text(json.dumps(entry, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 changelog = path.parent / "CHANGELOG.md"
 with changelog.open("a", encoding="utf-8") as stream:
-    stream.write(f"\n## {payload['version']}\n\n{payload['summary'].strip()}\n\nRelease notes: {payload['release_notes_url']}\n")
+    stream.write(f"\n## {payload['version']}\n\n{copied_notes}\n\nRelease notes: {payload['release_notes_url']}\n")
 
 github_output = os.environ.get("GITHUB_OUTPUT")
 if github_output:
@@ -82,6 +94,10 @@ Path(".release-update-pr.md").write_text(f"""## Plugin release update
 - Security fixes: See upstream release notes.
 - New/changed capabilities, data handling, or egress: No changes claimed by the automated intake; maintainer review required.
 - API compatibility changes: See upstream release notes.
+
+#### Copied upstream release notes
+
+{copied_notes}
 
 ### Verification evidence
 

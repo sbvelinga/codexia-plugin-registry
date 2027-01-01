@@ -18,7 +18,7 @@
 ## Release update
 
 - [ ] PR uses the Update plugin template and names the existing plugin id.
-- [ ] Upstream release-history URL and the exact notes for this version are included; reviewer compared them with the source repository's release page.
+- [ ] Upstream release-history URL, exact notes link, and copied release notes in the PR body are included; reviewer compared them with the source repository's release page.
 - [ ] Version is new and matches the upstream tag, release artifact, and source commit.
 - [ ] Existing release records remain unchanged; new record is appended.
 - [ ] Automated release verification passed for the exact PR head; the verification result comment is present.

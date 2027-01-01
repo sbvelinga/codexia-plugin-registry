@@ -23,6 +23,10 @@ Use this template to append one immutable release to an existing registry entry.
 - New/changed capabilities, data handling, or egress:
 - API compatibility changes:
 
+#### Copied upstream release notes
+
+<!-- Copy the upstream release notes for this version below, or state why none were published. -->
+
 ### Verification evidence
 
 - Ed25519 public-key fingerprint:

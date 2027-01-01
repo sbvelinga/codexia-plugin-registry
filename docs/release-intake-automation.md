@@ -21,11 +21,14 @@ Maintainers can also trigger a poll manually from the **Actions** tab using `wor
    - checks the package asset URL and provenance URL,
    - resolves the upstream tag (dereferencing annotated tags) and confirms it equals `source_commit`,
    - keeps `provenance.signer_workflow` pinned to the existing registry entry.
-4. For each ready update, the workflow runs `scripts/create_release_update.py`, commits only `registry/<plugin_id>/plugin.json` and `registry/<plugin_id>/CHANGELOG.md` on a dedicated branch, and opens a **draft** pull request using the **Plugin release update** template.
-5. Update PRs stay drafts for 72 hours from filing as a supply-chain observation period. `.github/workflows/pr-policy.yml` reverts early conversions to ready and marks the PR ready after the hold expires.
-6. Registry verification checks the tag, package digest, Ed25519 signature, and GitHub artifact provenance, and maintainers review the upstream release notes before merging. Automation never approves or merges updates.
+4. For each ready update, the workflow runs `scripts/create_release_update.py`, copies the upstream release notes (sanitized and blockquoted) into both `registry/<plugin_id>/CHANGELOG.md` and the PR's `#### Copied upstream release notes` section, commits only `registry/<plugin_id>/plugin.json` and `registry/<plugin_id>/CHANGELOG.md` on a dedicated branch, and opens a **draft** pull request using the **Plugin release update** template.
+5. In the same trusted run on `main`, the poller immediately runs `scripts/verify_pr.py` against the new PR and posts a `Verified` or `Failed` result comment. That way, even if GitHub holds a bot PR's `pull_request` workflows for first-time contributor approval, verification still runs right away.
+6. Update PRs stay drafts for 72 hours from filing as a supply-chain observation period. `.github/workflows/pr-policy.yml` reverts early conversions to ready and marks the PR ready after the hold expires (it also runs on a 15-minute schedule).
+7. Maintainers review the copied upstream release notes and checklist before merging. Automation never approves or merges updates.
 
-Note: pull requests created with `GITHUB_TOKEN` do not automatically trigger `pull_request` workflows. `pr-policy.yml` also runs on a 15-minute schedule; `verify-release` needs a maintainer trigger or rerun on bot-created PRs.
+## Workflow approval settings
+
+GitHub's **Settings → Actions → General → Fork pull request workflows** policy controls whether `pull_request` workflows run automatically or pause with `action_required`. This repository keeps `first_time_contributors` enabled, which paused the very first PR opened by `github-actions[bot]` until a maintainer approved it. Keep approval enabled for unknown external forks; once `github-actions[bot]` has an approved/merged PR (and because `poll-plugin-releases.yml` now verifies its own PRs directly), bot-opened update PRs do not block on manual approval.
 
 ## Repository settings
 

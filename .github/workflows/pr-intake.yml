@@ -29,6 +29,16 @@ jobs:
               const line = body.split('\n').find(x => x.trim().startsWith('- ' + field));
               if (!line || line.trim() === '- ' + field) core.setFailed(`PR template field is missing or blank: ${field}`);
             }
+            if (isUpdate) {
+              const heading = '#### Copied upstream release notes';
+              const idx = body.indexOf(heading);
+              if (idx === -1) {
+                core.setFailed('Plugin release update PR is missing the "#### Copied upstream release notes" section.');
+              } else {
+                const after = body.slice(idx + heading.length).split('\n### ')[0].replace(/<!--[\s\S]*?-->/g, '').trim();
+                if (!after) core.setFailed('Copy the upstream release notes under "#### Copied upstream release notes", or state why none were published.');
+              }
+            }
             const registryFiles = paths.filter(p => p.startsWith('registry/'));
             if (!registryFiles.length) core.setFailed('Submission PR must change a registry/<plugin-id>/ entry.');
             const ids = [...new Set(registryFiles.map(p => p.split('/')[1]).filter(Boolean))];

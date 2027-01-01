@@ -188,6 +188,7 @@ class PollPluginReleasesTests(unittest.TestCase):
         self.assertEqual(payload["version"], VERSION)
         self.assertEqual(payload["signer_workflow"], SIGNER_WORKFLOW)
         self.assertEqual(payload["summary"], "Notes Added batch coding.")
+        self.assertIn("> ## Notes\n> Added batch coding.", payload["release_notes"])
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -206,6 +207,32 @@ class PollPluginReleasesTests(unittest.TestCase):
             pr_body = (tmp_path / ".release-update-pr.md").read_text(encoding="utf-8")
             self.assertIn("## Plugin release update", pr_body)
             self.assertIn(f"- Registry plugin id: {PLUGIN_ID}", pr_body)
+            self.assertIn("#### Copied upstream release notes", pr_body)
+            self.assertIn("> Added batch coding.", pr_body)
+            changelog = (entry_dir / "CHANGELOG.md").read_text(encoding="utf-8")
+            self.assertIn("> Added batch coding.", changelog)
+
+    def test_release_notes_sanitization_and_summary_skip_changelog_boilerplate(self):
+        url = f"https://github.com/{REPO}/releases/tag/{TAG}"
+        raw = "## Highlights\nFixed crash.\n\n<!-- codexia-release-hold -->\n## New plugin listing\n\n**Full Changelog**: https://github.com/a/b/compare/v1...v2"
+        quoted = poller.format_copied_release_notes(raw, url)
+        self.assertNotIn("<!--", quoted)
+        self.assertNotIn("## New plugin listing", quoted)
+        self.assertIn("> Fixed crash.", quoted)
+        self.assertEqual(
+            poller.summarize_release_notes("## Highlights\nFixed crash.\n\n**Full Changelog**: https://github.com/a/b/compare/v1...v2", TAG, PLUGIN_ID),
+            "Highlights Fixed crash.",
+        )
+
+        only_changelog = "**Full Changelog**: https://github.com/a/b/compare/v1...v2"
+        self.assertEqual(poller.summarize_release_notes(only_changelog, TAG, PLUGIN_ID), only_changelog)
+
+        empty = poller.format_copied_release_notes("", url)
+        self.assertIn("No release notes were published", empty)
+        self.assertIn(url, empty)
+
+        long_notes = poller.format_copied_release_notes("x" * 100, url, max_chars=20)
+        self.assertIn("truncated", long_notes)
 
     def test_poll_registry_continues_past_single_plugin_error_and_handles_empty(self):
         with tempfile.TemporaryDirectory() as tmp:
