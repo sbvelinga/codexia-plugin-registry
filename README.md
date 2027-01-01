@@ -19,7 +19,10 @@ If you want a change to the registry rules, website, or repository files, open a
 This list is generated from accepted registry entries. It updates after an approved plugin or release update is merged.
 
 <!-- accepted-plugins:start -->
-No plugins have been accepted yet.
+
+| Plugin | Version | License | Summary | Source |
+| --- | --- | --- | --- | --- |
+| [Codexia Example Keyword Coder](registry/org.codexia.example.keyword-coder/README.md) | `0.1.0` | MIT | Finds keyword matches in granted segments and proposes codings for analyst review. | [Source](https://github.com/sbvelinga/codexia-example-plugin) |
 <!-- accepted-plugins:end -->
 
 ## Verify every release with both checks
