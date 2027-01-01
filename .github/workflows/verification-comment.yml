@@ -28,9 +28,42 @@ jobs:
             const passed = run.conclusion === 'success';
             const marker = '<!-- codexia-release-verification-result -->';
             const heading = passed ? 'Verified' : 'Failed';
+            let depReport = '';
+            try {
+              const { data: artifactsData } = await github.rest.actions.listWorkflowRunArtifacts({
+                ...context.repo,
+                run_id: run.id,
+              });
+              const reportArtifact = (artifactsData.artifacts || []).find(a => a.name === 'dependency-report' && !a.expired);
+              if (reportArtifact) {
+                const zipResp = await github.rest.actions.downloadArtifact({
+                  ...context.repo,
+                  artifact_id: reportArtifact.id,
+                  archive_format: 'zip',
+                });
+                const fs = require('fs');
+                const path = require('path');
+                const os = require('os');
+                const cp = require('child_process');
+                const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codexia-dep-report-'));
+                try {
+                  const zipPath = path.join(tmpDir, 'report.zip');
+                  fs.writeFileSync(zipPath, Buffer.from(zipResp.data));
+                  const extracted = cp.execFileSync('unzip', ['-p', zipPath, 'dependency-report.md'], {
+                    encoding: 'utf8',
+                    maxBuffer: 64 * 1024,
+                  });
+                  depReport = '\n\n' + extracted.replace(/<!--/g, '< !--').replace(/-->/g, '-- >').slice(0, 32000).trim();
+                } finally {
+                  fs.rmSync(tmpDir, { recursive: true, force: true });
+                }
+              }
+            } catch (err) {
+              core.warning(`Could not attach dependency report artifact: ${err.message}`);
+            }
             const body = `${marker}\n## Release verification: ${heading}\n\n${passed
-              ? 'The registry verified the release package digest, Ed25519 statement, source tag and commit, and GitHub artifact provenance.'
-              : 'Release verification failed. This release must not be treated as verified. Open the Actions run for the failing check and details.'}\n\n[View verification run](${run.html_url}) · Result: \`${run.conclusion || run.status}\` · Commit: \`${run.head_sha}\``;
+              ? 'The registry verified the release package digest, Ed25519 statement, source tag and commit, GitHub artifact provenance, and static WASM import checks.'
+              : 'Release verification failed. This release must not be treated as verified. Open the Actions run for the failing check and details.'}${depReport}\n\n[View verification run](${run.html_url}) · Result: \`${run.conclusion || run.status}\` · Commit: \`${run.head_sha}\``;
             for (const pr of prs) {
               const comments = await github.paginate(github.rest.issues.listComments, {
                 ...context.repo, issue_number: pr.number, per_page: 100

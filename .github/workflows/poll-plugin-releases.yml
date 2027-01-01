@@ -13,6 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Install pinned osv-scanner
+        env:
+          OSV_VERSION: v2.8.1
+          OSV_SHA256: 57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/bin"
+          curl -fsSL -o "${RUNNER_TEMP}/bin/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SHA256}  ${RUNNER_TEMP}/bin/osv-scanner" | sha256sum -c -
+          chmod 755 "${RUNNER_TEMP}/bin/osv-scanner"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
       - name: Poll listed plugins for new releases
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,23 +98,32 @@ jobs:
 
               if pr_url and head_sha:
                   pr_number = pr_url.rstrip("/").rsplit("/", 1)[-1]
+                  report_file = Path(".dependency-report.md")
+                  report_file.unlink(missing_ok=True)
                   verify_env = dict(
                       os.environ,
                       PR_NUMBER=pr_number,
                       BASE_SHA=base_sha,
                       HEAD_SHA=head_sha,
                       HEAD_REPOSITORY=repo,
+                      DEPENDENCY_REPORT_PATH=str(report_file),
                   )
                   result = subprocess.run(["python3", "scripts/verify_pr.py"], env=verify_env)
                   passed = result.returncode == 0
+                  dep_report = ""
+                  if report_file.exists():
+                      raw_report = report_file.read_text(encoding="utf-8").replace("<!--", "< !--").replace("-->", "-- >").strip()
+                      if raw_report:
+                          dep_report = f"\n\n{raw_report[:32000]}"
+                      report_file.unlink(missing_ok=True)
                   heading = "Verified" if passed else "Failed"
                   detail = (
-                      "The registry verified the release package digest, Ed25519 statement, source tag and commit, and GitHub artifact provenance."
+                      "The registry verified the release package digest, Ed25519 statement, source tag and commit, GitHub artifact provenance, and static WASM import checks."
                       if passed
                       else "Release verification failed. This release must not be treated as verified. Open the Actions run for the failing check and details."
                   )
                   comment_body = (
-                      f"{marker}\n## Release verification: {heading}\n\n{detail}\n\n"
+                      f"{marker}\n## Release verification: {heading}\n\n{detail}{dep_report}\n\n"
                       f"[View poller run]({run_url}) · Result: `{'success' if passed else 'failure'}` · Commit: `{head_sha}`"
                   )
                   subprocess.run(
@@ -112,4 +133,4 @@ jobs:
           PY
       - name: Remove temporary poll output
         if: always()
-        run: rm -f .release-updates.json .release-update-pr.md
+        run: rm -f .release-updates.json .release-update-pr.md .dependency-report.md

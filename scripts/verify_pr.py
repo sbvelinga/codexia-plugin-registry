@@ -11,7 +11,9 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
+
+from check_dependencies import check_release_dependencies
 
 
 API = "https://api.github.com"
@@ -182,7 +184,34 @@ def run():
             "--source-digest", release["source_commit"].lower(),
             "--signer-workflow", workflow,
         ], check=True)
-    print(f"Verified {plugin_id} {release['version']}: tag, package digest, Ed25519 statement, and GitHub artifact provenance.")
+
+    previous_verified = [
+        item for item in old_releases
+        if isinstance(item, dict) and item.get("status") == "verified" and isinstance(item.get("source_commit"), str)
+    ]
+    old_commit = previous_verified[-1]["source_commit"] if previous_verified else None
+    dep_summary, dep_report = check_release_dependencies(
+        source_repo=source_repo,
+        new_commit=release["source_commit"].lower(),
+        old_commit=old_commit.lower() if old_commit else None,
+        package_bytes=package_bytes,
+        api_get_json=lambda path: api_json(path, token),
+    )
+    report_path = os.environ.get("DEPENDENCY_REPORT_PATH")
+    if report_path:
+        Path(report_path).write_text(dep_report, encoding="utf-8")
+    print(dep_report)
+    if dep_summary["unexpected_wasm_imports"]:
+        fail(
+            "Unexpected or invalid WebAssembly imports: "
+            + ", ".join(dep_summary["unexpected_wasm_imports"])
+        )
+    print(
+        f"Verified {plugin_id} {release['version']}: tag, package digest, Ed25519 statement, "
+        f"GitHub artifact provenance, {dep_summary['lockfiles_checked']} lockfile(s), "
+        f"{dep_summary['vulnerabilities_found']} OSV advisory(ies), "
+        f"{dep_summary['wasm_binaries']} WASM binary(ies)."
+    )
 
 
 if __name__ == "__main__":
