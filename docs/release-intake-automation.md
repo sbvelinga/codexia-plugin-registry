@@ -1,18 +1,34 @@
 # Automatic release update PRs
 
-An upstream plugin maintainer can configure a release workflow to send a `repository_dispatch` webhook to this repository. The registry action validates the plugin id and release evidence, prepares an update using the **Plugin release update** template, and opens a pull request. CI then verifies the release. The action never approves or merges the update.
+Plugin maintainers do **not** need a registry token, webhook, or GitHub App. A scheduled GitHub Actions workflow inside this repository (`.github/workflows/poll-plugin-releases.yml`) checks listed plugins every hour for new published GitHub Releases and opens draft update PRs automatically.
 
-## Recommended event flow
+Maintainers can also trigger a poll manually from the **Actions** tab using `workflow_dispatch`.
 
-1. The plugin repo publishes a GitHub Release with package, signed statement, detached signature, and GitHub artifact attestation.
-2. Its release workflow reads the published release metadata and sends `event_type: plugin_release` with plugin id, source repository, tag, version, commit, asset names/URLs, SHA-256, statement/signature URLs, provenance URL, and notes URL.
-3. The plugin maintainer configures a fine-grained token as `CODEXIA_REGISTRY_TOKEN`, restricted to this registry with Contents: read/write and Pull requests: read/write. The workflow sends the dispatch to `sbvelinga/codexia-plugin-registry`.
-4. The registry action confirms the source repository matches the listed plugin, validates the tag and release evidence fields, appends one release record and changelog summary on a bot branch, and files an update PR with the exact update-template fields.
-5. Registry CI verifies the PR. Update PRs are created as drafts and remain drafts for 72 hours from filing. The policy workflow reverts an early manual conversion to ready and marks the PR ready after the hold. Draft PRs cannot be approved or merged through the normal GitHub flow.
-6. A maintainer reviews the upstream notes and checklist. The action cannot merge, mark evidence verified, grant capabilities, or bypass CI.
+## Default behavior and opting out
 
-## Why use a GitHub App
+- **Default (`auto_update` omitted or `true`):** the poller checks the plugin's latest non-draft, non-prerelease GitHub Release automatically.
+- **Opt out (`"auto_update": false` in `registry/<plugin-id>/plugin.json`):** the poller skips the plugin completely. Updates for opted-out plugins are submitted manually using the **Plugin release update** pull request template.
+- To change `auto_update` for an already-listed plugin, open an issue to request the change.
 
-The upstream repository's default `GITHUB_TOKEN` cannot write to this registry. For this example setup, the plugin maintainer supplies a fine-grained token restricted to this registry with Contents: write (for `repository_dispatch`), and stores it as `CODEXIA_REGISTRY_TOKEN`. Never put the token in the dispatch payload or logs. The registry repository must allow GitHub Actions to create pull requests. A registry-owned GitHub App service can replace these per-plugin tokens later; it would receive upstream `release: published` webhooks and dispatch the same validated event. A GitHub Actions workflow alone cannot receive arbitrary external webhooks without a caller or webhook service.
+## Event flow
+
+1. Each hour, `.github/workflows/poll-plugin-releases.yml` runs `scripts/poll_plugin_releases.py` over every `registry/<plugin-id>/plugin.json`.
+2. For each plugin where `auto_update` is not `false`, the poller checks `GET /repos/<source_repository>/releases/latest` on GitHub's API.
+3. If the latest release is published (not draft or prerelease) and includes `release-statement.json` plus its detached signature (`release-statement.json.sig` or `release-statement.sig`), the poller:
+   - fetches `release-statement.json` (bounded to 64 KiB, HTTPS only, GitHub asset hosts only),
+   - validates the statement matches the listed plugin id, source repository, and release tag,
+   - skips versions already present in `plugin.json` or that already have a PR on branch `automation/plugin-release-<plugin_id>-<version>` (open or closed),
+   - checks the package asset URL and provenance URL,
+   - resolves the upstream tag (dereferencing annotated tags) and confirms it equals `source_commit`,
+   - keeps `provenance.signer_workflow` pinned to the existing registry entry.
+4. For each ready update, the workflow runs `scripts/create_release_update.py`, commits only `registry/<plugin_id>/plugin.json` and `registry/<plugin_id>/CHANGELOG.md` on a dedicated branch, and opens a **draft** pull request using the **Plugin release update** template.
+5. Update PRs stay drafts for 72 hours from filing as a supply-chain observation period. `.github/workflows/pr-policy.yml` reverts early conversions to ready and marks the PR ready after the hold expires.
+6. Registry verification checks the tag, package digest, Ed25519 signature, and GitHub artifact provenance, and maintainers review the upstream release notes before merging. Automation never approves or merges updates.
+
+Note: pull requests created with `GITHUB_TOKEN` do not automatically trigger `pull_request` workflows. `pr-policy.yml` also runs on a 15-minute schedule; `verify-release` needs a maintainer trigger or rerun on bot-created PRs.
+
+## Repository settings
+
+Enable **Allow GitHub Actions to create and approve pull requests** in this repository's Actions settings so `.github/workflows/poll-plugin-releases.yml` can open draft update PRs.
 
 Submissions and release updates are pull requests only. Issues are for change requests and discussion, not plugin intake.

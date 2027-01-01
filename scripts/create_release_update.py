@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Prepare one registry release update from a plugin maintainer dispatch."""
+"""Prepare one registry release update from an automated release poll."""
 
 import json
 import os
 import re
+import urllib.parse
 from pathlib import Path
 
 
@@ -12,6 +13,9 @@ required = ("plugin_id", "source_repository", "version", "tag", "source_commit",
 missing = [key for key in required if not isinstance(payload.get(key), str) or not payload[key].strip()]
 if missing:
     raise SystemExit("Release dispatch is missing fields: " + ", ".join(missing))
+for key in required:
+    if key != "summary" and ("\n" in payload[key] or "\r" in payload[key]):
+        raise SystemExit(f"{key} must not contain newlines")
 plugin_id = payload["plugin_id"]
 if not re.fullmatch(r"[a-z0-9]+(?:[.-][a-z0-9]+)+", plugin_id):
     raise SystemExit("Invalid plugin id")
@@ -19,10 +23,14 @@ if not re.fullmatch(r"[0-9a-fA-F]{40}", payload["source_commit"]):
     raise SystemExit("source_commit must be a full Git commit SHA")
 if not re.fullmatch(r"[0-9a-fA-F]{64}", payload["sha256"]):
     raise SystemExit("sha256 must be a 64-character digest")
-prefix = f"https://github.com/{payload['source_repository']}/releases/download/{payload['tag']}/"
+prefix = f"https://github.com/{payload['source_repository']}/releases/download/{urllib.parse.quote(payload['tag'], safe='')}/"
 for key in ("package_url", "statement_url", "signature_url"):
     if not payload[key].startswith(prefix):
         raise SystemExit(f"{key} must point to an asset on the source GitHub Release")
+if not payload["package_url"].endswith("/" + urllib.parse.quote(payload["package_filename"], safe="")):
+    raise SystemExit("package_url must end with the declared package filename")
+
+summary_line = " ".join(payload["summary"].split())
 
 path = Path("registry") / plugin_id / "plugin.json"
 entry = json.loads(path.read_text(encoding="utf-8"))
@@ -46,12 +54,18 @@ changelog = path.parent / "CHANGELOG.md"
 with changelog.open("a", encoding="utf-8") as stream:
     stream.write(f"\n## {payload['version']}\n\n{payload['summary'].strip()}\n\nRelease notes: {payload['release_notes_url']}\n")
 
+github_output = os.environ.get("GITHUB_OUTPUT")
+if github_output:
+    with open(github_output, "a", encoding="utf-8") as stream:
+        stream.write(f"plugin_id={plugin_id}\n")
+        stream.write(f"version={payload['version']}\n")
+
 Path(".release-update-pr.md").write_text(f"""## Plugin release update
 
 ### Release identity
 
 - Registry plugin id: {plugin_id}
-- Maintainer authorization: The plugin maintainer's release workflow sent this request and authorizes this registry to update its listing.
+- Maintainer authorization: This plugin is listed with automatic release updates enabled (auto_update is not false), and the maintainer authorized listing updates when submitting the plugin.
 - Upstream source repository: {payload['source_repository']}
 - Upstream GitHub Release URL: {payload['release_url']}
 - Release tag and version: {payload['tag']} / {payload['version']}
@@ -63,7 +77,7 @@ Path(".release-update-pr.md").write_text(f"""## Plugin release update
 
 - Release-history/changelog URL in the plugin repository: {payload['release_notes_url']}
 - Exact release-notes URL for this version: {payload['release_notes_url']}
-- Summary of changes copied or paraphrased from those notes: {payload['summary']}
+- Summary of changes copied or paraphrased from those notes: {summary_line}
 - Breaking changes or migration steps: See upstream release notes.
 - Security fixes: See upstream release notes.
 - New/changed capabilities, data handling, or egress: No changes claimed by the automated intake; maintainer review required.

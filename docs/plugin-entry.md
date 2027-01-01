@@ -48,6 +48,7 @@ The initial format is intentionally human-readable and not yet a compatibility p
     "public_key_file": "keys/ed25519.pub",
     "fingerprint_sha256": "REPLACE_WITH_LOWERCASE_HEX_FINGERPRINT"
   },
+  "auto_update": true,
   "releases": [{
     "version": "1.0.0",
     "source_tag": "v1.0.0",
@@ -73,6 +74,8 @@ The initial format is intentionally human-readable and not yet a compatibility p
 ```
 
 The example values are placeholders, not valid verification evidence. The exact signed bytes and statement schema are specified in [`registry-format.md`](registry-format.md). The release signature must bind all identity and artifact fields above; its provenance subject digest must equal `package.sha256`. The trusted workflow identity is required so the automated verifier can reject attestations from a different workflow.
+
+`auto_update` is optional and defaults to `true` when omitted. When enabled, the registry's scheduled workflow checks GitHub for new published releases and opens draft update PRs automatically. Set `"auto_update": false` to opt out and submit release updates manually using the **Plugin release update** template. To change this setting on an existing listing, open an issue in this repository.
 
 ## New plugin PR files
 

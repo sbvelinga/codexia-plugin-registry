@@ -1,0 +1,77 @@
+name: Poll plugin releases
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  poll-and-propose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Poll listed plugins for new releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          UPDATES_OUTPUT: .release-updates.json
+        run: python3 scripts/poll_plugin_releases.py
+      - name: Open draft update PRs
+        # Note: PRs created with GITHUB_TOKEN do not automatically trigger pull_request workflows.
+        # pr-policy.yml also runs on a 15-minute schedule; verify-release runs when triggered or on maintainer re-run.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          updates_path = Path(".release-updates.json")
+          updates = json.loads(updates_path.read_text(encoding="utf-8"))
+          if not updates:
+              print("No new plugin releases to propose.")
+              raise SystemExit(0)
+
+          base_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          for item in updates:
+              branch = item["branch"]
+              payload = item["payload"]
+              plugin_id = payload["plugin_id"]
+              version = payload["version"]
+
+              subprocess.run(["git", "checkout", "-B", branch, base_sha], check=True)
+              try:
+                  env = dict(os.environ, RELEASE_EVENT=json.dumps(payload))
+                  env.pop("GITHUB_OUTPUT", None)
+                  subprocess.run(["python3", "scripts/create_release_update.py"], env=env, check=True)
+                  subprocess.run(
+                      ["git", "add", f"registry/{plugin_id}/plugin.json", f"registry/{plugin_id}/CHANGELOG.md"],
+                      check=True,
+                  )
+                  subprocess.run(["git", "commit", "-m", f"chore: propose {plugin_id} {version}"], check=True)
+                  subprocess.run(["git", "push", "origin", branch], check=True)
+                  subprocess.run(
+                      [
+                          "gh", "pr", "create",
+                          "--draft",
+                          "--base", "main",
+                          "--head", branch,
+                          "--title", f"Update {plugin_id} to {version}",
+                          "--body-file", ".release-update-pr.md",
+                      ],
+                      check=True,
+                  )
+              finally:
+                  Path(".release-update-pr.md").unlink(missing_ok=True)
+                  subprocess.run(["git", "checkout", "--force", base_sha], check=True)
+          PY
+      - name: Remove temporary poll output
+        if: always()
+        run: rm -f .release-updates.json .release-update-pr.md
